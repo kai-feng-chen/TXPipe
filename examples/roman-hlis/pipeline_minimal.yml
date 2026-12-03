@@ -1,0 +1,57 @@
+stages:
+  - name: TXMetaDetectSelection
+  - name: TXSimpleRedshiftSourceTomography
+  - name: TXComputeShearCalibrationMetadetect
+  - name: TXShearCalibration
+  - name: TXTruePhotozStack
+    aliases:
+      tomography_catalog: shear_tomography_catalog
+      catalog: shear_catalog
+      photoz_stack: shear_photoz_stack
+  - name: TXSourceMaps
+  - name: TXSimpleMaskSource
+  - name: TXTracerMetadata
+  - name: TXJackknifeCentersSource   # patch centers from the shear catalog (no randoms here)
+  - name: TXTwoPoint
+  # No blinding here (simulated data), so the plotting stages read the raw
+  # measurement directly. Real data would go through TXSmokescreenBlinding first.
+  - name: TXTwoPointTheoryReal       # CCL prediction for the measured bins, from the n(z)
+    aliases:
+      twopoint_data_real: twopoint_data_real_raw
+  - name: TXTwoPointPlotsTheory      # xi+/xi- per bin pair with theory and data/theory ratios
+    aliases:
+      twopoint_data_real: twopoint_data_real_raw
+  - name: TXPhotozPlotSource         # source n(z) per bin
+    classname: TXPhotozPlot
+    aliases:
+      photoz_stack: shear_photoz_stack
+      nz_plot: nz_source
+
+inputs:
+  shear_catalog: data/example/inputs/roman-hlis/roman_hlis_shear_catalog_ns.hdf5
+  fiducial_cosmology: data/fiducial_cosmology.yml
+  weights_catalog: none
+  lens_tomography_catalog: none
+  binned_lens_catalog: none
+  binned_random_catalog: none
+  binned_random_catalog_sub: none
+  lens_photoz_stack: none
+
+launcher:
+  name: mini
+  interval: 1.0
+
+site:
+  name: local
+  max_threads: 2
+
+modules: txpipe
+
+python_paths: []
+
+config: examples/roman-hlis/config_minimal.yml
+
+output_dir: data/example/outputs_roman_minimal
+log_dir: data/example/logs_roman_minimal
+pipeline_log: data/example/log_roman_minimal.txt
+resume: true

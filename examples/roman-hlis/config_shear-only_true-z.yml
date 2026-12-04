@@ -1,0 +1,47 @@
+global:
+    chunk_rows: 100000
+    pixelization: healpix
+    sparse: true
+    nside: 2048
+
+TXTwoPoint:
+    bin_slop: 0.1
+    do_pos_pos: false
+    do_shear_shear: true
+    do_shear_pos: false
+    flip_g2: false
+    min_sep: 2.5
+    max_sep: 240.0
+    nbins: 20
+    verbose: 1
+
+TXShearCalibration:
+    subtract_mean_shear: true   # the default; set explicitly for reference
+
+TXComputeShearCalibrationMetadetect:
+    delta_gamma: 0.02           # total separation between +/- applied shears (TXPipe convention)
+
+TXTruePhotozStack:
+    redshift_group: shear/ns    # read redshift_true from the unsheared catalog
+    redshift_col: redshift_true
+    zmax: 3.0
+    nz: 301
+
+TXJackknifeCentersSource:
+    npatch: 10
+
+TXTracerMetadata: {}
+
+TXMetaDetectSelection:
+    # TODO: replace with a TXRomanHLISSelection subclass with Roman-specific cuts.
+    # The HLIS converter sets psf_T_mean = 0, so T/psf_T_mean is infinite and
+    # T_min cannot act as a size cut; keep it at 0 until the catalog has a PSF size.
+    T_min: 0.0
+    # Matches the old roman-hlis run (s2n_cut: 0); s2n_min: 10 would be a first real cut.
+    s2n_min: 0.0
+
+TXSimpleRedshiftSourceTomography:
+    redshift_col: redshift_true
+    source_zbin_edges: [0.2, 0.5, 0.8, 1.1, 1.7, 2.3]
+
+TXIngestHealsparseMask: {}

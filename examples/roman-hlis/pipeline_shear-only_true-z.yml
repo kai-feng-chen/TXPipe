@@ -5,7 +5,7 @@ stages:
   - name: TXShearCalibration       # Calibrate and split the source sample tomographically
     nprocess: 8
   - name: TXComputeShearCalibrationMetadetect   # response R per bin -> shear_tomography_catalog
-  - name: TXTruePhotozStack        # n(z) per bin from true redshifts
+  - name: TXTruePhotozStack        # n(z)
     aliases:
         tomography_catalog: shear_tomography_catalog
         catalog: shear_catalog
@@ -14,7 +14,7 @@ stages:
   - name: TXTracerMetadata         # collect per-bin counts, n_eff, sigma_e and area
   # TODO: write a TXRomanHLISSelection subclass with Roman-specific cuts
   # (S/N, size ratio, PSF ellipticity, magnitudes) using the HLIS columns
-  - name: TXMetaDetectSelection    # flag / S/N / size cuts on all five metadetect variants
+  - name: TXMetaDetectSelection    # flag / S/N / size cuts 
   - name: TXSimpleRedshiftSourceTomography   # tomographic bins from redshift_true
   - name: TXIngestHealsparseMask   # survey footprint from the healsparse mask -> mask (for the area)
 

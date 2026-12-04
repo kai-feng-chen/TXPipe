@@ -1,0 +1,84 @@
+stages:
+  - name: TXTwoPoint             # Compute real-space 2-point correlations
+    threads_per_process: 8
+    nprocess: 1
+  - name: TXShearCalibration       # Calibrate and split the source sample tomographically
+    nprocess: 8
+  - name: TXComputeShearCalibrationMetadetect   # response R per bin -> shear_tomography_catalog
+  - name: TXTruePhotozStack        # n(z)
+    aliases:
+        tomography_catalog: shear_tomography_catalog
+        catalog: shear_catalog
+        photoz_stack: shear_photoz_stack
+  - name: TXTracerMetadata         # collect per-bin counts, n_eff, sigma_e and area
+  # TODO: write a TXRomanHLISSelection subclass with Roman-specific cuts
+  # (S/N, size ratio, PSF ellipticity, magnitudes) using the HLIS columns
+  - name: TXMetaDetectSelection    # flag / S/N / size cuts 
+  - name: TXSimpleRedshiftSourceTomography   # tomographic bins from redshift_true
+
+  #Lens
+  - name: TXTruthLensSelector      # lens selection
+  - name: TXTruthLensCatalogSplitter   # split lenses into bins -> binned_lens_catalog_unweighted
+  - name: TXLSSWeightsUnit         #  -> binned_lens_catalog, lens_tomography_catalog
+  - name: TXTrueLensPhotozStack    # lens n(z)
+    classname: TXTruePhotozStack
+    aliases:
+        tomography_catalog: lens_tomography_catalog
+        catalog: photometry_catalog
+        photoz_stack: lens_photoz_stack
+
+  # Mask
+  - name: TXDepthMaps              # depth map 
+  - name: TXBrightObjectMaps       # count of bright objects per pixel
+  - name: TXSimpleMaskFrac         # depth / bright-object cuts, times fractional coverage of example_mask.hsp
+  # Alternative?
+  # - name: TXIngestHealsparseMask   # survey footprint from example_mask.hsp (needs shear_mask input);
+  #                                  # TXDepthMaps nside must then match the .hsp nside (4096) for TXRandomCat
+  # - name: TXSimpleMask             # binary mask: depth > depth_cut and few bright objects
+  # - name: TXSourceMaps             # source maps, needed by TXSimpleMaskSource
+  # - name: TXSimpleMaskSource       # mask = pixels where every source bin has objects
+
+  # ---- Randoms and jackknife patches ----
+  - name: TXRandomCat              # randoms in the mask, density following the depth map
+  - name: TXJackknifeCenters       # patch centers from the randoms
+  # - name: TXJackknifeCentersSource # alternative: patch centers from shear-catalog positions
+
+  # ---- Theory and plots ----
+  - name: TXTwoPointTheoryReal     # CCL prediction
+    aliases:
+        twopoint_data_real: twopoint_data_real_raw   # no blinding stage, so use the raw measurement
+  - name: TXTwoPointPlots          # data-only plots
+    aliases:
+        twopoint_data_real: twopoint_data_real_raw
+        shear_xi_plus: shear_xi_plus_data            # *_data names, kept from the clustering example
+        shear_xi_minus: shear_xi_minus_data          # (they avoided a clash with TXTwoPointPlotsTheory)
+        shearDensity_xi: shearDensity_xi_data
+        density_xi: density_xi_data
+        shearDensity_xi_x: shearDensity_xi_x_data
+  # TXTwoPointPlotsTheory: crash when there exists bin where sources are completely in front of lenses
+
+modules: txpipe
+python_paths: []
+
+output_dir: data/example/outputs_3x2pt_true-z
+log_dir: data/example/outputs_3x2pt_true-z/logs
+pipeline_log: data/example/outputs_3x2pt_true-z/log.txt
+
+config: examples/roman-hlis/config_3x2pt_true-z.yml
+
+launcher:
+    name: mini
+    interval: 1.0
+
+site:
+    name: local
+    max_threads: 8
+
+inputs:
+    shear_catalog: data/example/inputs/roman-hlis/roman_hlis_shear_catalog_1sqdeg.hdf5
+    fiducial_cosmology: data/fiducial_cosmology.yml
+    photometry_catalog: data/example/inputs/roman-hlis/roman_hlis_photometry_catalog.hdf5
+    # shear_mask: data/example/inputs/roman-hlis/example_mask.hsp   # only for TXIngestHealsparseMask
+    weights_catalog: none
+
+resume: true

@@ -1,0 +1,105 @@
+global:
+    chunk_rows: 100000
+    pixelization: healpix
+    sparse: true
+    nside: 4096
+
+TXTwoPoint:
+    bin_slop: 0.1
+    do_pos_pos: true
+    do_shear_shear: true
+    do_shear_pos: true    # gamma_t
+    flip_g2: false        # check gamma_t > 0; if negative, flip g2
+    min_sep: 2.5
+    max_sep: 240.0
+    nbins: 20
+    verbose: 1
+
+TXShearCalibration:
+    subtract_mean_shear: true   # the default; set explicitly for reference
+
+TXComputeShearCalibrationMetadetect:
+    delta_gamma: 0.02           # total separation between +/- applied shears (TXPipe convention)
+
+TXTruePhotozStack:
+    redshift_group: shear/ns    # read redshift_true from the unsheared catalog
+    redshift_col: redshift_true
+    zmax: 3.0
+    nz: 301
+
+# TXJackknifeCentersSource:      # only if using the shear-catalog patch centers
+#     npatch: 10
+
+TXTracerMetadata: {}
+
+TXMetaDetectSelection:
+    # TODO: replace with a TXRomanHLISSelection subclass with Roman-specific cuts.
+    T_min: 0.0
+    # s2n_min: 10 ?
+    s2n_min: 0.0
+
+TXSimpleRedshiftSourceTomography:
+    redshift_col: redshift_true
+    source_zbin_edges: [0.2, 0.5, 0.8, 1.1, 1.7, 2.3]
+
+# TXIngestHealsparseMask: {}    # only if using the ingested footprint mask
+
+TXTruthLensSelector:
+    selection_type: maglim
+    maglim_band: i
+    maglim_limit: 21.0   # as the old roman-hlis run; i < 24 gave 47,884 lenses
+    lens_zbin_edges: [0.3, 0.5, 0.7, 0.9, 1.1, 1.3]
+
+TXTruthLensCatalogSplitter:
+    redshift_column: redshift_true
+
+TXLSSWeightsUnit:
+    nside: 1024           # must match the mask nside (TXDepthMaps / TXBrightObjectMaps)
+
+TXTrueLensPhotozStack:
+    name: TXTrueLensPhotozStack   # classname instance: repeat the name here
+    redshift_group: photometry
+    redshift_col: redshift_true
+    zmax: 3.0
+    nz: 301
+
+# Depth, bright-object maps, mask and randoms use a coarser grid than the global nside:
+# depth needs several S/N ~ 10 objects per pixel, and at nside 4096 about a third of the
+# pixels have none, which over-samples the field and leaves holes in the mask.
+# TXSimpleMask and TXRandomCat take their nside from these maps, so keep the two equal;
+# TXLSSWeightsUnit reads nside from config and asserts it equals the mask nside, so set it too.
+TXDepthMaps:
+    nside: 1024
+    depth_band: i
+    snr_threshold: 10.0   # depth = magnitude of objects at S/N 10 +/- 1
+    snr_delta: 1.0
+
+TXBrightObjectMaps:
+    nside: 1024           # must match TXDepthMaps
+    bright_obj_threshold: 22.0   # i < 22 counts as bright (old roman-hlis value)
+
+TXSimpleMaskFrac:
+    depth_cut: 23.5
+    bright_object_max: 10.0
+    # fractional coverage of each nside-1024 pixel from the high-resolution footprint
+    # Same footprint as example_mask.hsp, re-saved with healsparse nside_coverage 32
+    # (the original uses 512). TXPipe builds its maps with coverage 32, and healsparse
+    # cannot multiply maps with different coverage, so the original file fails here.
+    supreme_map_file: data/example/inputs/roman-hlis/example_mask_cov32.hsp
+    frac_cut: 0.0        # keep any pixel with some coverage
+
+# TXSimpleMask:          # binary-mask alternative
+#     depth_cut: 23.5
+#     bright_object_max: 10.0
+
+TXTwoPointTheoryReal:
+    galaxy_bias: [0.0]   # [0.0] = unit bias for every lens bin; or a list with one value per bin
+
+TXTwoPointPlots: {}
+
+
+TXRandomCat:
+    density: 50   # per sq arcmin at median depth 
+
+TXJackknifeCenters:
+    npatch: 10

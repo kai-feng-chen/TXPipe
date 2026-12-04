@@ -1,0 +1,133 @@
+global:
+    chunk_rows: 100000
+    pixelization: healpix
+    sparse: true
+    nside: 4096
+
+TXTwoPoint:
+    bin_slop: 0.1
+    do_pos_pos: false
+    do_shear_shear: true
+    do_shear_pos: false
+    flip_g2: false
+    min_sep: 2.5
+    max_sep: 240.0
+    nbins: 20
+    verbose: 1
+
+TXShearCalibration:
+    subtract_mean_shear: true   # the default; set explicitly for reference
+
+TXComputeShearCalibrationMetadetect:
+    delta_gamma: 0.02           # total separation between +/- applied shears (TXPipe convention)
+
+TXTruePhotozStackCompare:
+    name: TXTruePhotozStackCompare
+    redshift_group: shear/ns    # read redshift_true from the unsheared catalog
+    redshift_col: redshift_true
+    zmax: 3.0
+    nz: 301
+
+TXJackknifeCentersSource:
+    npatch: 10
+
+TXTracerMetadata: {}
+
+TXMetaDetectSelection:
+    # TODO: replace with a TXRomanHLISSelection subclass with Roman-specific cuts.
+    T_min: 0.0
+    # s2n_min: 10 ?
+    s2n_min: 0.0
+
+# ---- SOMPZ ----
+# We have r, i, z magnitudes (AB), SOMPZ converts them to fluxes in nJy (zero point 31.4, as in DP2). 
+{% set bands = ["r", "i", "z"] %}
+{% set edges = [0.2, 0.5, 0.8, 1.1, 1.7, 2.3] %}
+
+PZGenerateSOMInformerSubsample:
+    size: 5000000        # more than we have, so every selected object is used
+    seed: 7953
+
+PZSOMInformer:
+    name: PZSOMInformer
+    output_mode: default
+    hdf5_groupname: ''
+    redshift_col: redshift_true
+    inputs: [{% for b in bands %}mag_{{ b }}{{ ", " if not loop.last }}{% endfor %}]
+    input_errs: [{% for b in bands %}mag_err_{{ b }}{{ ", " if not loop.last }}{% endfor %}]
+    zero_points: [31.4, 31.4, 31.4]
+    convert_to_flux: true
+    som_take_log: true
+    som_shape: [32, 32]
+    som_minerror: 0.001
+    som_wrap: false
+    set_threshold: true
+    thresh_val: 1.0e-05
+    thresh_val_err: 1.0e-05
+
+PZAssignSpectroGalaxiesToCells:
+    name: PZAssignSpectroGalaxiesToCells
+    output_mode: default
+    chunk_size: 100000
+    hdf5_groupname: ''
+    redshift_col: redshift_true
+    inputs: [{% for b in bands %}mag_{{ b }}{{ ", " if not loop.last }}{% endfor %}]
+    input_errs: [{% for b in bands %}mag_err_{{ b }}{{ ", " if not loop.last }}{% endfor %}]
+    zero_points: [31.4, 31.4, 31.4]
+    convert_to_flux: true
+    som_shape: [32, 32]
+    som_minerror: 0.001
+    set_threshold: true
+    thresh_val: 1.0e-05
+
+PZRedshiftsForCells:
+    name: PZRedshiftsForCells
+    output_mode: default
+    chunk_size: 100000
+    hdf5_groupname: ''
+    deep_groupname: ''
+    redshift_col: redshift_true
+    inputs: [{% for b in bands %}mag_{{ b }}{{ ", " if not loop.last }}{% endfor %}]
+    bin_edges: {{ edges }}
+    zbins_min: 0.0
+    zbins_max: 3.0
+    zbins_dz: 0.01
+
+{% for variant in ["ns", "1p", "1m", "2p", "2m"] %}
+PZAssignGalaxiesToCells_{{ variant }}:
+    name: PZAssignGalaxiesToCells_{{ variant }}
+    output_mode: default
+    chunk_size: 100000
+    hdf5_groupname: shear/{{ variant }}
+    redshift_col: redshift_true
+    inputs: [{% for b in bands %}mag_{{ b }}{{ ", " if not loop.last }}{% endfor %}]
+    input_errs: [{% for b in bands %}mag_err_{{ b }}{{ ", " if not loop.last }}{% endfor %}]
+    zero_points: [31.4, 31.4, 31.4]
+    convert_to_flux: true
+    som_shape: [32, 32]
+    som_minerror: 0.001
+    set_threshold: true
+    thresh_val: 1.0e-05
+
+PZTomographyAndNZ_{{ variant }}:
+    name: PZTomographyAndNZ_{{ variant }}
+    output_mode: default
+    chunk_size: 100000
+    hdf5_groupname: shear/{{ variant }}
+    balrog_groupname: shear/{{ variant }}
+    redshift_col: redshift_true
+    inputs: [{% for b in bands %}mag_{{ b }}{{ ", " if not loop.last }}{% endfor %}]
+    make_equal_occ_bins: false
+    som_shape: [32, 32]   # read by this stage but not declared in its options (DP2 sets it in global)
+    bin_edges: {{ edges }}
+    zbins_min: 0.0
+    zbins_max: 3.0
+    zbins_dz: 0.01
+{% endfor %}
+
+PZCollateRailAssignmentsMetadetect:
+    source_zbin_edges: {{ edges }}
+
+PZAddNonTomographicNZ: {}
+
+TXIngestHealsparseMask: {}
